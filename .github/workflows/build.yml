@@ -1,0 +1,60 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # required by the SignPath submit action
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mingw-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686
+
+      - name: Build TurkM2Patcher.exe
+        run: |
+          i686-w64-mingw32-windres resource.rc resource.o
+          i686-w64-mingw32-gcc -O2 -s -mwindows -D_WIN32_WINNT=0x0601 \
+            launcher.c resource.o -o TurkM2Patcher.exe \
+            -lwinhttp -lcomctl32 -lgdi32 -luser32 -lkernel32
+          ls -l TurkM2Patcher.exe
+
+      - name: Upload unsigned artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurkM2Patcher-unsigned
+          path: TurkM2Patcher.exe
+
+      # ----------------------------------------------------------------------
+      # SignPath Foundation signing — ENABLE AFTER the project is approved at
+      # https://signpath.org (free for OSS). Then set the repo variables
+      # SIGNPATH_ORG_ID / SIGNPATH_PROJECT_SLUG / SIGNPATH_POLICY_SLUG and the
+      # secret SIGNPATH_API_TOKEN, and uncomment the step below.
+      # ----------------------------------------------------------------------
+      # - name: Sign with SignPath
+      #   uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+      #     project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+      #     signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+      #     artifact-configuration-slug: exe
+      #     github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: signed
+      #
+      # - name: Upload signed artifact
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: TurkM2Patcher-signed
+      #     path: signed/TurkM2Patcher.exe
